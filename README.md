@@ -18,7 +18,7 @@ docker run -p 127.0.0.1:6379:6379 --name redis -d redis:8.12.2
 
 ## Enviroment variables 
 The connection addresses are not in the code, set them as enviroment variables.
-MONGODB_URI=mongodb://localhost:27017
+MONGODB_URI=mongodb://localhost:27017  
 REDIS_URI=redis://localhost:6379
 
 

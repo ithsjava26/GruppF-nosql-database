@@ -12,6 +12,7 @@ import com.mongodb.MongoException;
 import com.mongodb.client.MongoClient;
 import org.bson.Document;
 import redis.clients.jedis.RedisClient;
+import redis.clients.jedis.exceptions.JedisException;
 
 public class Main {
     static void main() {
@@ -20,12 +21,12 @@ public class Main {
             database.runCommand(new Document("ping",1));
             IO.println("Connection to MONGODB, database: " + database.getName());
 
-            try (RedisClient redis = RedisConnection.connect()){
+            try (RedisClient redis = RedisConnection.connect()) {
                 try {
                     redis.ping();
                     IO.println("Connected to Redis");
-                } catch (MongoException e) {
-                    IO.println("Redis is not reachable" + e.getMessage());
+                } catch (JedisException e) {
+                    IO.println("Redis is not reachable: " + e.getMessage());
                 }
 
                 var indexer = new ChunkIndex(database);
@@ -35,11 +36,11 @@ public class Main {
                         new VectorSearch(database),
                         redis
                 ).run();
-            } catch (IllegalStateException e) {
-                IO.println(e.getMessage());
-            } catch (MongoException e) {
-                IO.println("Mongo is not reachable" + e.getMessage());
             }
+        } catch (IllegalStateException e) {
+            IO.println(e.getMessage());
+        } catch (MongoException e) {
+            IO.println("Mongo is not reachable: " + e.getMessage());
         }
     }
 }

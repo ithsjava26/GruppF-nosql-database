@@ -1,6 +1,5 @@
 package app;
 
-
 import app.cli.Cli;
 import app.common.MongoConnection;
 import app.common.RedisConnection;

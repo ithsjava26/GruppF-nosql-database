@@ -1,0 +1,25 @@
+The Project split for three people
+
+The "Skelleton" for this project is built so everyone can work in their own package, without waiting
+for others to finish their part. Everything that needs to "speak" with eachother has an interface, in the beginning
+with no logic behind it.
+This makes working in a group much easier and faster, because nobody is depending on eachother to finish their part.
+
+Person 1: import and full text search (package app.documents)
+- read one file ora directoryof txt. and md. files
+- Handle missing paths, empty files and unsupported formats.
+- Save data and a content hash and changed documents.
+- full text search with file nam, snippet and score.
+
+Person 2:chunk, embeddings and vector search (package app.embeddings)
+- split documents into chunks with overlap, createembeddings store them in MongoD, replace the oldchunks
+and return the number of chunks
+- semantic search with file name and chunk text
+
+Person 3: command line and counters and history (package app.cli)
+- commandsfor import,text search and vector searc, history and stats
+- redis cache with TT, counters with INCR, history with LPUSH
+- show if a result came from Redis or MongoDB
+- Program should still work even if redis is down!
+
+IMPORTANT: DONT FORGET TO SET THE ENVIROMENT VARIABLES! DONT FORGET TO RUN A MONGODB AND REDIS CONTAINER!

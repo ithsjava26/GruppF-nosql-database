@@ -1,5 +1,6 @@
 package app.embeddings;
 
+import app.common.Document;
 import app.common.DocumentIndexer;
 import com.mongodb.client.MongoDatabase;
 import javax.print.Doc;
@@ -13,7 +14,7 @@ public class ChunkIndex implements DocumentIndexer {
     }
 
     @Override
-    public int inde(Doc doc) {
+    public int inde(Document document) {
         return 0;
     }
 }

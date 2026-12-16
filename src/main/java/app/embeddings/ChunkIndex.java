@@ -14,7 +14,7 @@ public class ChunkIndex implements DocumentIndexer {
     }
 
     @Override
-    public int inde(Document document) {
+    public int index(Document document) {
         return 0;
     }
 }

@@ -5,6 +5,7 @@ import app.common.DocumentIndexer;
 import app.common.ImportResult;
 import com.mongodb.client.MongoDatabase;
 import java.nio.file.Path;
+import java.util.List;
 
 //read and save in MONGODB
 
@@ -19,6 +20,6 @@ public class FileImporter implements DocumentImporter {
 
     @Override
     public ImportResult importPath(Path path) {
-        return null;
+        return new ImportResult(0, 0,0, 0, List.of("Import is not implemented yet"));
     }
 }

@@ -1,4 +1,4 @@
-package app.common;
+package app.common.databaseConnections;
 
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;

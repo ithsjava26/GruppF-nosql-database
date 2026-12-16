@@ -1,4 +1,4 @@
-package app.common;
+package app.common.databaseConnections;
 
 import redis.clients.jedis.RedisClient;
 

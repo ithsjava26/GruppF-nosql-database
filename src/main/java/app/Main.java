@@ -1,8 +1,8 @@
 package app;
 
 import app.cli.Cli;
-import app.common.MongoConnection;
-import app.common.RedisConnection;
+import app.common.databaseConnections.MongoConnection;
+import app.common.databaseConnections.RedisConnection;
 import app.documents.FileImporter;
 import app.documents.TextSearch;
 import app.embeddings.ChunkIndex;

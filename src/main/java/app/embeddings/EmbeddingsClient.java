@@ -22,6 +22,14 @@ public class EmbeddingsClient {
     private final HttpClient http = HttpClient.newBuilder().build();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
+    static {
+        if (BASE_URL == null || BASE_URL.isBlank()) {
+            throw new IllegalStateException(
+                    "OLLAMA_URI is not set!"
+            );
+        }
+    }
+
     public List<Double> getEmbeddings (String text) {
         ObjectNode body = mapper.createObjectNode();
         body.put("model", MODEL);

@@ -4,7 +4,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-import java.awt.image.ImagingOpException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;

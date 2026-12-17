@@ -1,34 +1,46 @@
+
 package app.documents;
 
+import app.common.Document;
 import app.common.DocumentImporter;
 import app.common.DocumentIndexer;
 import app.common.ImportResult;
+import com.mongodb.MongoException;
+import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
-import java.nio.file.Path;
-import java.util.List;
-import java.nio.file.Files;
+import com.mongodb.client.model.Filters;
+
 import java.io.IOException;
-import java.util.Locale;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.nio.charset.StandardCharsets;
-import java.util.HexFormat;
-import java.util.stream.Stream;
+import java.time.Instant;
 import java.util.ArrayList;
-
-//read and save in MONGODB
+import java.util.Date;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.stream.Stream;
 
 public class FileImporter implements DocumentImporter {
+
+    private static final String COLLECTION_NAME = "documents";
+
     private final MongoDatabase database;
     private final DocumentIndexer indexer;
 
-    public FileImporter (MongoDatabase database, DocumentIndexer indexer){
+    public FileImporter(MongoDatabase database,
+                        DocumentIndexer indexer) {
         this.database = database;
         this.indexer = indexer;
     }
 
     @Override
     public ImportResult importPath(Path path) {
+
         if (!Files.exists(path)) {
             return new ImportResult(
                     0, 0, 0, 0,
@@ -46,56 +58,154 @@ public class FileImporter implements DocumentImporter {
                     List.of("Failed to collect files: " + e.getMessage())
             );
         }
+
+        MongoCollection<org.bson.Document> collection =
+                database.getCollection(COLLECTION_NAME);
+
+        int imported = 0;
+        int updated = 0;
         int skipped = 0;
+        int chunksCreated = 0;
+
         List<String> errors = new ArrayList<>();
 
         for (Path file : files) {
+
             if (!isSupportedFile(file)) {
                 skipped++;
                 continue;
             }
+
             try {
                 String content = readFile(file);
+
                 if (content.isBlank()) {
                     skipped++;
                     continue;
                 }
+
                 String hash = generateHash(content);
+
+                String filePath = file.toAbsolutePath()
+                        .normalize()
+                        .toString();
+
+                org.bson.Document existingDocument = collection
+                        .find(Filters.eq("path", filePath))
+                        .first();
+
+                if (existingDocument != null
+                        && hash.equals(existingDocument.getString("hash"))) {
+                    skipped++;
+                    continue;
+                }
+
+                org.bson.Document duplicateDocument = collection
+                        .find(Filters.and(
+                                Filters.eq("hash", hash),
+                                Filters.ne("path", filePath)
+                        ))
+                        .first();
+
+                if (duplicateDocument != null) {
+                    skipped++;
+                    continue;
+                }
+
+                String documentId = existingDocument == null
+                        ? UUID.randomUUID().toString()
+                        : existingDocument.getString("_id");
+
+                String fileName = file.getFileName().toString();
+
+                Instant importAt = Instant.now();
+
+                Document document = new Document(
+                        documentId,
+                        fileName,
+                        filePath,
+                        hash,
+                        content,
+                        importAt
+                );
+
+                org.bson.Document mongoDocument =
+                        new org.bson.Document("_id", documentId)
+                                .append("fileName", fileName)
+                                .append("path", filePath)
+                                .append("hash", hash)
+                                .append("content", content)
+                                .append("importAt", Date.from(importAt));
+
+                int indexedChunks = indexer.index(document);
+
+                if (existingDocument == null) {
+                    collection.insertOne(mongoDocument);
+                    imported++;
+                } else {
+                    collection.replaceOne(
+                            Filters.eq("_id", documentId),
+                            mongoDocument
+                    );
+                    updated++;
+                }
+
+                chunksCreated += indexedChunks;
+
             } catch (IOException e) {
-                skipped++;
                 errors.add("Failed to read file: " + file
-                + " _ " + e.getMessage());
+                        + " - " + e.getMessage());
+
+            } catch (MongoException | IllegalStateException e) {
+                errors.add("Failed to import file: " + file
+                        + " - " + e.getMessage());
             }
         }
 
-        return new ImportResult(0, 0, skipped, 0, errors);
+        return new ImportResult(
+                imported,
+                updated,
+                skipped,
+                chunksCreated,
+                errors
+        );
     }
+
     private String readFile(Path path) throws IOException {
         return Files.readString(path);
     }
 
     private boolean isSupportedFile(Path path) {
+
         String fileName = path.getFileName()
                 .toString()
                 .toLowerCase(Locale.ROOT);
 
         return fileName.endsWith(".txt")
-        || fileName.endsWith(".md");
+                || fileName.endsWith(".md");
     }
 
     private String generateHash(String content) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
 
-            byte[] hash = digest.digest(content.getBytes(StandardCharsets.UTF_8));
+        try {
+            MessageDigest digest =
+                    MessageDigest.getInstance("SHA-256");
+
+            byte[] hash = digest.digest(
+                    content.getBytes(StandardCharsets.UTF_8)
+            );
 
             return HexFormat.of().formatHex(hash);
+
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is unavailable", e);
+            throw new IllegalStateException(
+                    "SHA-256 is unavailable", e
+            );
         }
     }
 
     private List<Path> collectFiles(Path path) throws IOException {
+
         if (Files.isDirectory(path)) {
             try (Stream<Path> paths = Files.walk(path)) {
                 return paths
@@ -104,7 +214,7 @@ public class FileImporter implements DocumentImporter {
             }
         }
 
-            return List.of(path);
-        }
+        return List.of(path);
     }
+}
 

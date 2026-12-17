@@ -15,18 +15,17 @@ import java.util.List;
 public class EmbeddingsClient {
     public static final String MODEL = "nomic-embed-text";
 
-    private static final String  BASE_URL =
-            System.getenv("OLLAMA_URI");
 
+    private final String baseUrl;
     private final HttpClient http = HttpClient.newBuilder().build();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
-    static {
-        if (BASE_URL == null || BASE_URL.isBlank()) {
-            throw new IllegalStateException(
-                    "OLLAMA_URI is not set!"
-            );
+    public EmbeddingsClient() {
+        String uri = System.getenv("OLLAMA_URI");
+        if (uri == null || uri.isBlank()){
+            throw new IllegalStateException("OLLAMA_URI is not set!");
         }
+        this.baseUrl = uri.replaceAll("/+$","");
     }
 
     public List<Double> getEmbeddings (String text) {
@@ -34,10 +33,8 @@ public class EmbeddingsClient {
         body.put("model", MODEL);
         body.put("input",text);
 
-        String baseUrl1 = BASE_URL.replaceAll("/+$", "");
-
         HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(baseUrl1 + "/api/embed"))
+                .uri(URI.create(baseUrl + "/api/embed"))
                 .header("Content-Type","application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
                 .build();
@@ -46,10 +43,10 @@ public class EmbeddingsClient {
         try {
             response = http.send(request, HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {
-            throw new IllegalStateException("Ollama is not reachable: " + e.getMessage());
+            throw new IllegalStateException("Ollama is not reachable: " + e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interupted while waiting for Ollama: " + e.getMessage());
+            throw new IllegalStateException("Interrupted while waiting for Ollama: " + e);
         }
 
         if(response.statusCode() < 200 || response.statusCode() >= 300) {

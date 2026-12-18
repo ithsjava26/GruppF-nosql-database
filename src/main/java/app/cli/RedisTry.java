@@ -2,6 +2,8 @@ package app.cli;
 
 import app.common.databaseConnections.RedisConnection;
 import redis.clients.jedis.RedisClient;
+import app.common.SearchResult;
+import java.util.List;
 
 public class RedisTry {
     static void main() {
@@ -17,6 +19,18 @@ public class RedisTry {
             stats.increment(Stats.SEARCHES);
             stats.incrementBy(Stats.IMPORTED_CHUNKS, 15);
             IO.println("Statistik: " + stats.all());
+            var cache = new SearchCache(redis);
+            var results = List.of(
+                    new SearchResult("1", "kodstil.md", "Använd camelCase för variabler", 0.91),
+                    new SearchResult("2", "felhantering.md", "Fånga aldrig Exception utan att logga", 0.74));
+
+            IO.println("Nyckel: " + SearchCache.key("vector", "  Kodstil ", 5));
+            IO.println("Före put:  " + cache.get("vector", "kodstil", 5));
+            cache.put("vector", "kodstil", 5, results);
+            IO.println("Efter put: " + cache.get("vector", "KODSTIL", 5));
+            IO.println("TTL kvar:  " + cache.ttl("vector", "kodstil", 5) + " s");
+            IO.println("Rensade:   " + cache.clear() + " nycklar");
+            IO.println("Efter clear: " + cache.get("vector", "kodstil", 5));
         }
     }
 }

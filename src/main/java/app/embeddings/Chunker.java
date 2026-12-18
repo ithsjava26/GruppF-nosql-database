@@ -27,7 +27,7 @@ public class Chunker {
 
     public List<String> split(String text) {
         List<String> chunks = new ArrayList<>();
-        if (text == null || text.isEmpty()) {
+        if (text == null || text.isBlank()) {
             return chunks;
         }
 

@@ -4,6 +4,7 @@ import app.common.databaseConnections.RedisConnection;
 import redis.clients.jedis.RedisClient;
 import app.common.SearchResult;
 import java.util.List;
+import app.common.DocumentSearch;
 
 public class RedisTry {
     static void main() {
@@ -31,6 +32,25 @@ public class RedisTry {
             IO.println("TTL kvar:  " + cache.ttl("vector", "kodstil", 5) + " s");
             IO.println("Rensade:   " + cache.clear() + " nycklar");
             IO.println("Efter clear: " + cache.get("vector", "kodstil", 5));
+
+            DocumentSearch slowSearch = (query, limit) -> {
+                try {
+                    Thread.sleep(1500);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return results;
+            };
+
+            var vector = new CachingSearch("vector", slowSearch, cache, new Stats(redis));
+            for (String query : List.of("Kodstil", "  kodstil ", "felhantering")) {
+                SearchOutcome outcome = vector.search(query, 5);
+                String status = outcome.fromCache()
+                        ? "HIT  (" + outcome.millis() + " ms, går ut om " + outcome.ttlSeconds() + " s)"
+                        : "MISS (" + outcome.millis() + " ms)";
+                IO.println("\"" + query + "\" -> " + status + ", " + outcome.results().size() + " träffar");
+            }
+            IO.println("Statistik: " + new Stats(redis).all());
         }
     }
 }

@@ -15,7 +15,7 @@ public class Chunker {
     }
 
     public Chunker(int chunkwords, int overlapwords){
-        if (chunkwords < 0) {
+        if (chunkwords <= 0) {
             throw new IllegalArgumentException("Chunkwords must be > 0");
         }
         if (overlapwords < 0 || overlapwords >= chunkwords){

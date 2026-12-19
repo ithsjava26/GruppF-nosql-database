@@ -7,11 +7,9 @@ import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
 
-import javax.xml.crypto.dsig.spec.XPathType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.logging.Filter;
 
 //splits documents into chunks and creates embeddings
 public class ChunkIndex implements DocumentIndexer {
@@ -34,8 +32,9 @@ public class ChunkIndex implements DocumentIndexer {
         for (int i = 0; i < parts.size(); i++) {
             newChunks.add(new org.bson.Document()
                     .append("documentId", document.id())
+                    .append("batchId", batchId)
                     .append("fileName", document.fileName())
-                    .append("ChunkIndex", i)
+                    .append("chunkIndex", i)
                     .append("text", parts.get(i))
                     .append("embedding", embeddings.getEmbeddings(parts.get(i))));
         }
@@ -44,13 +43,13 @@ public class ChunkIndex implements DocumentIndexer {
             try {
                 chunks.insertMany(newChunks);
             } catch (MongoException e) {
-                chunks.deleteMany(Filters.eq("documentId", document.id()));
+                chunks.deleteMany(Filters.eq("batchId", batchId));
                 throw e;
             }
         }
         chunks.deleteMany(Filters.and(
                 Filters.eq("documentId", document.id()),
-                Filters.eq("batchId", batchId)
+                Filters.ne("batchId", batchId)
         ));
 
         return newChunks.size();

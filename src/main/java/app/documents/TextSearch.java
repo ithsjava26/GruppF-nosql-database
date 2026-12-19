@@ -11,7 +11,6 @@ import com.mongodb.client.model.IndexOptions;
 import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.Sorts;
 import org.bson.Document;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -23,10 +22,15 @@ public class TextSearch implements DocumentSearch {
     private static final int SNIPPET_LENGTH = 200;
     private static final int CONTEXT_LENGTH = 50;
 
-    private final MongoDatabase database;
+    private final MongoCollection<Document> collection;
 
     public TextSearch(MongoDatabase database) {
-        this.database = database;
+        this.collection = database.getCollection(COLLECTION_NAME);
+
+        collection.createIndex(
+                Indexes.text("content"),
+                new IndexOptions().defaultLanguage("none")
+        );
     }
 
     @Override
@@ -39,14 +43,6 @@ public class TextSearch implements DocumentSearch {
         List<SearchResult> results = new ArrayList<>();
 
         try {
-            MongoCollection<Document> collection =
-                    database.getCollection(COLLECTION_NAME);
-
-            collection.createIndex(
-                    Indexes.text("content"),
-                    new IndexOptions().defaultLanguage("none")
-            );
-
             for (Document document : collection
                     .find(Filters.text(query))
                     .projection(Projections.metaTextScore("score"))
@@ -90,7 +86,6 @@ public class TextSearch implements DocumentSearch {
                 .split("\\s+");
 
         for (String word : words) {
-
             if (word.isBlank() || word.startsWith("-")) {
                 continue;
             }

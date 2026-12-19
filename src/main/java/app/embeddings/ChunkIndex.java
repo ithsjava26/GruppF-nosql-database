@@ -2,6 +2,7 @@ package app.embeddings;
 
 import app.common.Document;
 import app.common.DocumentIndexer;
+import com.mongodb.MongoException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
@@ -9,6 +10,7 @@ import com.mongodb.client.model.Filters;
 import javax.xml.crypto.dsig.spec.XPathType;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.logging.Filter;
 
 //splits documents into chunks and creates embeddings
@@ -26,6 +28,7 @@ public class ChunkIndex implements DocumentIndexer {
     @Override
     public int index(Document document) {
         List<String> parts = chunker.split(document.content());
+        String batchId = UUID.randomUUID().toString();
 
         List<org.bson.Document> newChunks = new ArrayList<>();
         for (int i = 0; i < parts.size(); i++) {
@@ -37,10 +40,19 @@ public class ChunkIndex implements DocumentIndexer {
                     .append("embedding", embeddings.getEmbeddings(parts.get(i))));
         }
 
-        chunks.deleteMany(Filters.eq("documentId", document.id()));
         if (!newChunks.isEmpty()) {
-            chunks.insertMany(newChunks);
+            try {
+                chunks.insertMany(newChunks);
+            } catch (MongoException e) {
+                chunks.deleteMany(Filters.eq("documentId", document.id()));
+                throw e;
+            }
         }
+        chunks.deleteMany(Filters.and(
+                Filters.eq("documentId", document.id()),
+                Filters.eq("batchId", batchId)
+        ));
+
         return newChunks.size();
     }
 }

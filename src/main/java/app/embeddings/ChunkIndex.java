@@ -6,7 +6,7 @@ import com.mongodb.MongoException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
-
+import com.mongodb.client.ClientSession;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -24,7 +24,7 @@ public class ChunkIndex implements DocumentIndexer {
     }
 
     @Override
-    public int index(Document document) {
+    public int index(ClientSession session, Document document) {
         List<String> parts = chunker.split(document.content());
         String batchId = UUID.randomUUID().toString();
 
@@ -40,17 +40,14 @@ public class ChunkIndex implements DocumentIndexer {
         }
 
         if (!newChunks.isEmpty()) {
-            try {
-                chunks.insertMany(newChunks);
-            } catch (MongoException e) {
-                chunks.deleteMany(Filters.eq("batchId", batchId));
-                throw e;
-            }
+            chunks.insertMany(session, newChunks);
         }
-        chunks.deleteMany(Filters.and(
-                Filters.eq("documentId", document.id()),
-                Filters.ne("batchId", batchId)
-        ));
+        chunks.deleteMany(
+                session,
+                Filters.and(
+                        Filters.eq("documentId", document.id()),
+                        Filters.ne("batchId", batchId)
+                ));
 
         return newChunks.size();
     }

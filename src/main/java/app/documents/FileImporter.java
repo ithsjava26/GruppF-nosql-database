@@ -140,30 +140,32 @@ public class FileImporter implements DocumentImporter {
                                 .append("fileName", fileName)
                                 .append("path", filePath)
                                 .append("hash", hash)
-                                .append("content", content)
-                                .append("importAt", Date.from(importAt));
-
-               try (ClientSession session = mongo.startSession()) {
-                   int indexChunks = session.withTransaction(() -> {
-                       int count = indexer.index(session, document);
-                       if (existingDocument == null) {
-                           collection.insertOne(session, mongoDocument);
-                       } else {
-                           collection.replaceOne(
-                                   session,
-                                   Filters.eq("_id", documentId),
-                                   mongoDocument
-                           );
-                       }
-                       return count;
-                   });
-                   if (existingDocument == null) {
-                       imported++;
-                   } else {
-                       updated++;
-                   }
-                   chunksCreated += indexChunks;
-               }
+                                .append("content", content).append("importAt", Date.from(importAt));
+                List<org.bson.Document> newChunks =
+                        indexer.prepareChunks(document);
+                try (ClientSession session = mongo.startSession()) {
+                    int indexChunks = session.withTransaction(() -> {
+                        int count = indexer.storeChunks(
+                                session, document, newChunks
+                        );
+                        if (existingDocument == null) {
+                            collection.insertOne(session, mongoDocument);
+                        } else {
+                            collection.replaceOne(
+                                    session,
+                                    Filters.eq("_id", documentId),
+                                    mongoDocument
+                            );
+                        }
+                        return count;
+                    });
+                    if (existingDocument == null) {
+                        imported++;
+                    } else {
+                        updated++;
+                    }
+                    chunksCreated += indexChunks;
+                }
             } catch (IOException e) {
                 errors.add("Failed to read file: " + file
                         + " - " + e.getMessage());

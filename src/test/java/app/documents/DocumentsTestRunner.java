@@ -4,7 +4,10 @@ import app.common.ImportResult;
 import app.common.databaseConnections.MongoConnection;
 import app.embeddings.ChunkIndex;
 import com.mongodb.client.MongoClient;
-
+import app.common.Document;
+import app.common.DocumentIndexer;
+import com.mongodb.client.ClientSession;
+import java.util.List;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -120,9 +123,24 @@ public class DocumentsTestRunner {
             var failingImporter = new FileImporter(
                     mongo,
                     database,
-                    (session, document) -> {
-                        indexer.index(session, document);
-                        throw new IllegalStateException("Intentional failure");
+                    new DocumentIndexer() {
+
+                        @Override
+                        public List<org.bson.Document> prepareChunks(
+                                Document document) {
+                            return indexer.prepareChunks(document);
+                        }
+
+                        @Override
+                        public int storeChunks(
+                                ClientSession session,
+                                Document document,
+                                List<org.bson.Document> newChunks) {
+
+                            indexer.storeChunks(session, document, newChunks);
+
+                            throw new IllegalStateException("Intentional failure");
+                        }
                     }
             );
 

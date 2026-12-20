@@ -9,6 +9,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -17,7 +18,9 @@ public class EmbeddingsClient {
 
 
     private final String baseUrl;
-    private final HttpClient http = HttpClient.newBuilder().build();
+    private final HttpClient http = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     public EmbeddingsClient() {
@@ -36,6 +39,7 @@ public class EmbeddingsClient {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(baseUrl + "/api/embed"))
                 .header("Content-Type","application/json")
+                .timeout(Duration.ofSeconds(60))
                 .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
                 .build();
         HttpResponse<String> response;

@@ -44,7 +44,7 @@ class ChunkerTest {
         String[] second = chunks.get(1).split(" ");
 
         for (int i = 0; i < 40; i++) {
-            assertThat(second[i].equals(first[first.length - 40 + i]));
+            assertThat(second[i]).isEqualTo(first[first.length - 40 + i]);
         }
     }
 

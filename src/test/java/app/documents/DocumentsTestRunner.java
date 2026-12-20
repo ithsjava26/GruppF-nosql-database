@@ -148,11 +148,11 @@ public class DocumentsTestRunner {
             System.out.println(rollbackResult);
 
             check(
-                    !rollbackResult.errors().isEmpty()
-                    && documents.countDocuments() == documentsBefore
-                    && chunks.countDocuments() == chunksBefore
+                    rollbackResult.errors().stream()
+                            .anyMatch(error -> error.contains("Intentional failure"))
+                            && documents.countDocuments() == documentsBefore
+                            && chunks.countDocuments() == chunksBefore
             );
-
             System.out.println("\nTesting completed.");
             System.out.println("Test database: " + database.getName());
         }

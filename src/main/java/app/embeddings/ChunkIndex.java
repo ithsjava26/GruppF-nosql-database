@@ -47,10 +47,19 @@ public class ChunkIndex implements DocumentIndexer {
                 throw e;
             }
         }
-        chunks.deleteMany(Filters.and(
-                Filters.eq("documentId", document.id()),
-                Filters.ne("batchId", batchId)
-        ));
+        try {
+            chunks.deleteMany(Filters.and(
+                    Filters.eq("documentId", document.id()
+                    ), Filters.ne("batchId", batchId)
+            ));
+        } catch (MongoException e) {
+            try {
+                chunks.deleteMany(Filters.eq("batchId", batchId));
+            } catch (MongoException cleanUpError) {
+                e.addSuppressed(cleanUpError);
+            }
+            throw e;
+        }
 
         return newChunks.size();
     }

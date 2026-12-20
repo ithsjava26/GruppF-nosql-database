@@ -11,6 +11,8 @@ import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.ClientSession;
+import tools.jackson.core.JacksonException;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -166,7 +168,7 @@ public class FileImporter implements DocumentImporter {
                 errors.add("Failed to read file: " + file
                         + " - " + e.getMessage());
 
-            } catch (MongoException | IllegalStateException e) {
+            } catch (MongoException | IllegalStateException | JacksonException e) {
                 errors.add("Failed to import file: " + file
                         + " - " + e.getMessage());
             }

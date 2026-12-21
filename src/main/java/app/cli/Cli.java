@@ -5,14 +5,13 @@ import app.common.DocumentSearch;
 import app.common.SearchResult;
 import redis.clients.jedis.RedisClient;
 import redis.clients.jedis.exceptions.JedisException;
-
 import java.util.List;
 import java.util.Locale;
-
 import app.common.ImportResult;
-
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+
+import java.util.Map;
 
 public class Cli {
 
@@ -63,10 +62,12 @@ public class Cli {
 
         try {
             switch (command) {
-                case "help" -> printHelp();
                 case "import" -> importPath(argument);
-                case "search" -> search(textSearch, argument);
-                case "vsearch" -> search(vectorSearch, argument);
+                case "search" -> search(command, textSearch, argument);
+                case "vsearch" -> search(command, vectorSearch, argument);
+                case "history" -> showHistory(argument);
+                case "stats" -> printStats();
+                case "help" -> printHelp();
                 case "exit", "quit" -> {
                     return false;
                 }
@@ -80,14 +81,14 @@ public class Cli {
         return true;
     }
 
-    private void search(CachingSearch search, String query) {
+    private void search(String command, CachingSearch search, String query) {
         if (query.isEmpty()) {
-            IO.println("Skriv vad du vill söka efter, t.ex. 'search kodstil'.");
+            IO.println("Skriv vad du vill söka efter, t.ex. '" + command + " kodstil'.");
             return;
         }
 
         SearchOutcome outcome = search.search(query, LIMIT);
-        history.add(query);
+        history.add(command + " " + query);
 
         String source = outcome.fromCache()
                 ? "Cache HIT, går ut om " + outcome.ttlSeconds() + " s"
@@ -160,6 +161,9 @@ public class Cli {
                   import <sökväg>   importera en .txt/.md-fil eller en hel mapp
                   search <fråga>    fulltextsökning
                   vsearch <fråga>   semantisk sökning (vektorer)
+                  history           visa de senaste sökningarna
+                  history <nr>      kör om en sökning från historiken
+                  stats             visa statistik
                   help              visa den här listan
                   exit              avsluta""");
     }
@@ -170,5 +174,54 @@ public class Cli {
         }
         String oneLine = text.replaceAll("\\s+", " ").strip();
         return oneLine.length() <= SNIPPET_LENGTH ? oneLine : oneLine.substring(0, SNIPPET_LENGTH) + "...";
+    }
+
+    private void showHistory(String argument) {
+        List<String> entries = history.recent();
+
+        if (argument.isEmpty()) {
+            if (entries.isEmpty()) {
+                IO.println("Ingen historik än.");
+                return;
+            }
+            for (int i = 0; i < entries.size(); i++) {
+                IO.println("%2d. %s".formatted(i + 1, entries.get(i)));
+            }
+            IO.println("Kör om en sökning med 'history <nummer>'.");
+            return;
+        }
+
+        int number;
+        try {
+            number = Integer.parseInt(argument);
+        } catch (NumberFormatException e) {
+            IO.println("Skriv ett nummer, t.ex. 'history 2'.");
+            return;
+        }
+        if (number < 1 || number > entries.size()) {
+            IO.println("Det finns ingen sökning nummer " + number + ".");
+            return;
+        }
+
+        String entry = entries.get(number - 1);
+        IO.println("Kör om: " + entry);
+        handle(entry);
+    }
+
+    private void printStats() {
+        Map<String, Long> values = stats.all();
+        long hits = values.get(Stats.CACHE_HITS);
+        long misses = values.get(Stats.CACHE_MISSES);
+        long lookups = hits + misses;
+
+        IO.println("Statistik (från Redis):");
+        IO.println("  Sökningar:          " + values.get(Stats.SEARCHES));
+        IO.println("  Cache hits:         " + hits);
+        IO.println("  Cache misses:       " + misses);
+        if (lookups > 0) {
+            IO.println("  Andel cacheträffar: %.0f %%".formatted(100.0 * hits / lookups));
+        }
+        IO.println("  Importerade filer:  " + values.get(Stats.IMPORTED_FILES));
+        IO.println("  Importerade chunks: " + values.get(Stats.IMPORTED_CHUNKS));
     }
 }

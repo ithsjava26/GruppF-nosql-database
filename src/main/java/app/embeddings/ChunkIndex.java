@@ -44,7 +44,7 @@ public class ChunkIndex implements DocumentIndexer {
                 chunks.insertMany(newChunks);
             } catch (MongoException e) {
                 chunks.deleteMany(Filters.eq("batchId", batchId));
-                throw e;
+                throw new IllegalStateException("Failed to store chunks" + e);
             }
         }
         try {
@@ -58,7 +58,7 @@ public class ChunkIndex implements DocumentIndexer {
             } catch (MongoException cleanUpError) {
                 e.addSuppressed(cleanUpError);
             }
-            throw e;
+            throw new IllegalStateException("Failed to replace old chunks: " + e);
         }
 
         return newChunks.size();

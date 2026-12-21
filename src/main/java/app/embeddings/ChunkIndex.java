@@ -2,6 +2,7 @@ package app.embeddings;
 
 import app.common.Document;
 import app.common.DocumentIndexer;
+import com.mongodb.MongoException;
 import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
@@ -50,16 +51,17 @@ public class ChunkIndex implements DocumentIndexer {
             ClientSession session,
             Document document,
             List<org.bson.Document> newChunks) {
-
+    try {
         chunks.deleteMany(
                 session,
                 Filters.eq("documentId", document.id())
         );
-
         if (!newChunks.isEmpty()) {
             chunks.insertMany(session, newChunks);
         }
-
+    } catch (MongoException e) {
+        throw new IllegalStateException("Failed to store chunks: " + e );
+    }
         return newChunks.size();
     }
 }

@@ -2,7 +2,7 @@ package app.embeddings;
 
 import app.common.Document;
 import app.common.DocumentIndexer;
-import com.mongodb.MongoException;
+import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
@@ -11,8 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-//splits documents into chunks and creates embeddings
+// Splits documents into chunks and creates embeddings
 public class ChunkIndex implements DocumentIndexer {
+
     private static final String COLLECTION_NAME = "chunks";
 
     private final MongoCollection<org.bson.Document> chunks;
@@ -24,11 +25,12 @@ public class ChunkIndex implements DocumentIndexer {
     }
 
     @Override
-    public int index(Document document) {
+    public List<org.bson.Document> prepareChunks(Document document) {
         List<String> parts = chunker.split(document.content());
         String batchId = UUID.randomUUID().toString();
 
         List<org.bson.Document> newChunks = new ArrayList<>();
+
         for (int i = 0; i < parts.size(); i++) {
             newChunks.add(new org.bson.Document()
                     .append("documentId", document.id())
@@ -36,29 +38,26 @@ public class ChunkIndex implements DocumentIndexer {
                     .append("fileName", document.fileName())
                     .append("chunkIndex", i)
                     .append("text", parts.get(i))
-                    .append("embedding", embeddings.getEmbeddings(parts.get(i))));
+                    .append("embedding",
+                            embeddings.getEmbeddings(parts.get(i))));
         }
 
+        return newChunks;
+    }
+
+    @Override
+    public int storeChunks(
+            ClientSession session,
+            Document document,
+            List<org.bson.Document> newChunks) {
+
+        chunks.deleteMany(
+                session,
+                Filters.eq("documentId", document.id())
+        );
+
         if (!newChunks.isEmpty()) {
-            try {
-                chunks.insertMany(newChunks);
-            } catch (MongoException e) {
-                chunks.deleteMany(Filters.eq("batchId", batchId));
-                throw new IllegalStateException("Failed to store chunks" + e);
-            }
-        }
-        try {
-            chunks.deleteMany(Filters.and(
-                    Filters.eq("documentId", document.id()
-                    ), Filters.ne("batchId", batchId)
-            ));
-        } catch (MongoException e) {
-            try {
-                chunks.deleteMany(Filters.eq("batchId", batchId));
-            } catch (MongoException cleanUpError) {
-                e.addSuppressed(cleanUpError);
-            }
-            throw new IllegalStateException("Failed to replace old chunks: " + e);
+            chunks.insertMany(session, newChunks);
         }
 
         return newChunks.size();

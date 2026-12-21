@@ -9,6 +9,9 @@ import com.mongodb.MongoException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
+import com.mongodb.client.MongoClient;
+import com.mongodb.client.ClientSession;
+import tools.jackson.core.JacksonException;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -29,11 +32,14 @@ public class FileImporter implements DocumentImporter {
 
     private static final String COLLECTION_NAME = "documents";
 
+    private final MongoClient mongo;
     private final MongoDatabase database;
     private final DocumentIndexer indexer;
 
-    public FileImporter(MongoDatabase database,
+    public FileImporter(MongoClient mongo,
+                        MongoDatabase database,
                         DocumentIndexer indexer) {
+        this.mongo = mongo;
         this.database = database;
         this.indexer = indexer;
     }
@@ -134,29 +140,37 @@ public class FileImporter implements DocumentImporter {
                                 .append("fileName", fileName)
                                 .append("path", filePath)
                                 .append("hash", hash)
-                                .append("content", content)
-                                .append("importAt", Date.from(importAt));
-
-                int indexedChunks = indexer.index(document);
-
-                if (existingDocument == null) {
-                    collection.insertOne(mongoDocument);
-                    imported++;
-                } else {
-                    collection.replaceOne(
-                            Filters.eq("_id", documentId),
-                            mongoDocument
-                    );
-                    updated++;
+                                .append("content", content).append("importAt", Date.from(importAt));
+                List<org.bson.Document> newChunks =
+                        indexer.prepareChunks(document);
+                try (ClientSession session = mongo.startSession()) {
+                    int indexChunks = session.withTransaction(() -> {
+                        int count = indexer.storeChunks(
+                                session, document, newChunks
+                        );
+                        if (existingDocument == null) {
+                            collection.insertOne(session, mongoDocument);
+                        } else {
+                            collection.replaceOne(
+                                    session,
+                                    Filters.eq("_id", documentId),
+                                    mongoDocument
+                            );
+                        }
+                        return count;
+                    });
+                    if (existingDocument == null) {
+                        imported++;
+                    } else {
+                        updated++;
+                    }
+                    chunksCreated += indexChunks;
                 }
-
-                chunksCreated += indexedChunks;
-
             } catch (IOException e) {
                 errors.add("Failed to read file: " + file
                         + " - " + e.getMessage());
 
-            } catch (MongoException | IllegalStateException e) {
+            } catch (MongoException | IllegalStateException | JacksonException e) {
                 errors.add("Failed to import file: " + file
                         + " - " + e.getMessage());
             }

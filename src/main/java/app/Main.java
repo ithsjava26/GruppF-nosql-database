@@ -30,7 +30,7 @@ public class Main {
 
                 var indexer = new ChunkIndex(database);
                 new Cli(
-                        new FileImporter(database, indexer),
+                        new FileImporter(mongo, database, indexer),
                         new TextSearch(database),
                         new VectorSearch(database),
                         redis

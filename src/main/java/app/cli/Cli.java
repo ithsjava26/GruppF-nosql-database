@@ -9,6 +9,11 @@ import redis.clients.jedis.exceptions.JedisException;
 import java.util.List;
 import java.util.Locale;
 
+import app.common.ImportResult;
+
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+
 public class Cli {
 
     private static final int LIMIT = 5;
@@ -59,6 +64,7 @@ public class Cli {
         try {
             switch (command) {
                 case "help" -> printHelp();
+                case "import" -> importPath(argument);
                 case "search" -> search(textSearch, argument);
                 case "vsearch" -> search(vectorSearch, argument);
                 case "exit", "quit" -> {
@@ -90,6 +96,52 @@ public class Cli {
         printResults(outcome.results());
     }
 
+    private void importPath(String argument) {
+        String cleaned = argument.replace("\"", "").strip();
+        if (cleaned.isEmpty()) {
+            IO.println("Ange en fil eller mapp, t.ex. 'import testdata'.");
+            return;
+        }
+
+        Path path;
+        try {
+            path = Path.of(cleaned);
+        } catch (InvalidPathException e) {
+            IO.println("Ogiltig sökväg: " + cleaned);
+            return;
+        }
+
+        IO.println("Importerar " + path.toAbsolutePath() + " ...");
+        long start = System.nanoTime();
+        ImportResult result = importer.importPath(path);
+        long millis = (System.nanoTime() - start) / 1_000_000;
+
+        printImportResult(result, millis);
+
+        int changed = result.imported() + result.updated();
+        stats.incrementBy(Stats.IMPORTED_FILES, changed);
+        stats.incrementBy(Stats.IMPORTED_CHUNKS, result.chunks());
+
+        if (changed > 0) {
+            int removed = cache.clear();
+            IO.println("Cachen tömd (" + removed + " sparade sökningar borttagna).");
+        }
+    }
+
+    private void printImportResult(ImportResult result, long millis) {
+        IO.println("Klart på " + millis + " ms:");
+        IO.println("  Nya filer:        " + result.imported());
+        IO.println("  Uppdaterade:      " + result.updated());
+        IO.println("  Överhoppade:      " + result.skipped());
+        IO.println("  Chunks skapade:   " + result.chunks());
+        if (!result.errors().isEmpty()) {
+            IO.println("  Fel (" + result.errors().size() + "):");
+            for (String error : result.errors()) {
+                IO.println("    - " + error);
+            }
+        }
+    }
+
     private void printResults(List<SearchResult> results) {
         if (results.isEmpty()) {
             IO.println("Inga träffar.");
@@ -105,6 +157,7 @@ public class Cli {
     private void printHelp() {
         IO.println("""
                 Kommandon:
+                  import <sökväg>   importera en .txt/.md-fil eller en hel mapp
                   search <fråga>    fulltextsökning
                   vsearch <fråga>   semantisk sökning (vektorer)
                   help              visa den här listan

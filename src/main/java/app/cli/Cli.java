@@ -2,15 +2,15 @@ package app.cli;
 
 import app.common.DocumentImporter;
 import app.common.DocumentSearch;
+import app.common.ImportResult;
 import app.common.SearchResult;
 import redis.clients.jedis.RedisClient;
 import redis.clients.jedis.exceptions.JedisException;
-import java.util.List;
-import java.util.Locale;
-import app.common.ImportResult;
+
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class Cli {

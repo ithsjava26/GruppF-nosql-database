@@ -5,6 +5,7 @@ import app.common.DocumentSearch;
 import app.common.SearchResult;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
+import org.bson.BinaryVector;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,11 +26,13 @@ public class VectorSearch implements DocumentSearch {
         if (query == null || query.isBlank() || limit <= 0) {
             return List.of();
         }
-        List<Double> queryVector = embeddings.getEmbeddings(query);
+        float[] queryVector = embeddings.getEmbeddings(query);
 
         List<SearchResult> results = new ArrayList<>();
         for (org.bson.Document chunk: chunks.find()) {
-            List<Double> vector = chunk.getList("embedding", Double.class);
+            float[] vector = chunk.get("embedding", BinaryVector.class)
+                    .asFloat32Vector()
+                    .getData();
             double score = similarity(queryVector, vector);
             results.add(new SearchResult(
                     chunk.getString("documentId"),
@@ -47,17 +50,17 @@ public class VectorSearch implements DocumentSearch {
         return best;
     }
 
-    static double similarity (List<Double> a, List<Double> b) {
-        if (a.size() != b.size()) {
+    static double similarity (float[] a, float[] b) {
+        if (a.length != b.length) {
             throw new IllegalArgumentException("Vectors must have the same size!");
         }
         double dot = 0;
         double normA = 0;
         double normB = 0;
-        for (int i = 0; i < a.size(); i++) {
-            dot += a.get(i) * b.get(i);
-            normA += a.get(i) * a.get(i);
-            normB += b.get(i) * b.get(i);
+        for (int i = 0; i < a.length; i++) {
+            dot += (double) a[i] * b[i];
+            normA += (double) a[i] * a[i];
+            normB += (double) b[i] * b[i];
         }
         if (normA == 0 || normB == 0) {
             return 0;

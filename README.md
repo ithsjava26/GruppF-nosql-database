@@ -64,4 +64,5 @@ Start the containers, set the environment variables and run `Main`.
 - **Counters:** `INCR`/`INCRBY` for searches, cache hits/misses and imported files/chunks.
 - **History:** `LPUSH` + `LTRIM` on `recent:queries`, max 20 entries.
 
-Redis is only a cache. MongoDB is the source of truth, so `docker exec redis redis-cli FLUSHALL` is always safe.
+Redis only holds cache, counters and history. MongoDB is the source of truth, so no documents are lost if Redis is emptied.
+`docker exec redis redis-cli FLUSHALL` resets everything in Redis, including history and stats (useful before a demo).

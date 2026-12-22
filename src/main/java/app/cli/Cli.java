@@ -120,13 +120,13 @@ public class Cli {
         printImportResult(result, millis);
 
         int changed = result.imported() + result.updated();
-        stats.incrementBy(Stats.IMPORTED_FILES, changed);
-        stats.incrementBy(Stats.IMPORTED_CHUNKS, result.chunks());
-
         if (changed > 0) {
             int removed = cache.clear();
             IO.println("Cachen tömd (" + removed + " sparade sökningar borttagna).");
         }
+
+        stats.incrementBy(Stats.IMPORTED_FILES, changed);
+        stats.incrementBy(Stats.IMPORTED_CHUNKS, result.chunks());
     }
 
     private void printImportResult(ImportResult result, long millis) {

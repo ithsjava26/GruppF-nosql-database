@@ -31,7 +31,7 @@ public class EmbeddingsClient {
         this.baseUrl = uri.replaceAll("/+$","");
     }
 
-    public List<Double> getEmbeddings (String text) {
+    public float[] getEmbeddings (String text) {
         ObjectNode body = mapper.createObjectNode();
         body.put("model", MODEL);
         body.put("input",text);
@@ -59,9 +59,9 @@ public class EmbeddingsClient {
             );
         }
         JsonNode vector = mapper.readTree(response.body()).get("embeddings").get(0);
-        List<Double> result = new ArrayList<>(vector.size());
+        float [] result = new float[vector.size()];
         for (int i = 0; i < vector.size(); i++) {
-            result.add(vector.get(i).doubleValue());
+            result[i] = vector.get(i).floatValue();
         }
         return result;
     }

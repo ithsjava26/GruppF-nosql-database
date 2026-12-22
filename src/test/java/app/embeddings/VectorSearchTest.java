@@ -13,21 +13,21 @@ class VectorSearchTest {
     @Test
     @DisplayName("identical vector have score one")
     void identicalVectorHaveScoreOne() {
-        double score = VectorSearch.similarity(List.of(1.0, 2.0, 3.0), List.of(1.0,2.0,3.0));
+        double score = VectorSearch.similarity(new float[]{1f, 2f, 3f}, new float[]{1f,2f,3f});
         assertEquals(1.0, score, 1e-9);
     }
 
     @Test
     @DisplayName("Zero vector gives zero")
     void zeroVectorGivesZero() {
-        double score = VectorSearch.similarity(List.of(0.0,0.0), List.of(1.0,2.0));
+        double score = VectorSearch.similarity(new float[]{0f,0f}, new float[]{1f,2f});
         assertEquals(0.0, score, 1e-9);
     }
 
     @Test
     @DisplayName("Different lenght are rejected")
     void differentLenghtAreRejected() {
-        assertThatThrownBy(() -> VectorSearch.similarity(List.of(1.0), List.of(1.0,2.0)))
+        assertThatThrownBy(() -> VectorSearch.similarity(new float[]{1f}, new float[]{1f,2f}))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

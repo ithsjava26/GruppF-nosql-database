@@ -1,6 +1,5 @@
 package app.embeddings;
 
-import app.common.Document;
 import app.common.DocumentSearch;
 import app.common.SearchResult;
 import com.mongodb.client.MongoCollection;

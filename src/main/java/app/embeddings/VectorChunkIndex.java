@@ -21,7 +21,7 @@ public class VectorChunkIndex {
 
     }
 
-    static MongoCollection<Document> ensureExists(MongoDatabase database) {
+    static synchronized MongoCollection<Document> ensureExists(MongoDatabase database) {
         if (!database.listCollectionNames().into(new ArrayList<>()).contains(COLLECTION)) {
             database.createCollection(COLLECTION);
         }

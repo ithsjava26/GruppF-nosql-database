@@ -35,14 +35,14 @@ public class VectorSearch implements DocumentSearch {
             return List.of();
         }
         float[] queryVector = embeddings.getEmbeddings(query);
-
+        int numCandidates = (int)Math.min((long)limit * 10, 10_000L);
         List<Bson> pipeline = List.of(
                 Aggregates.vectorSearch(
                         fieldPath(VectorChunkIndex.FIELD),
                         BinaryVector.floatVector(queryVector),
                         VectorChunkIndex.NAME,
                         limit,
-                        VectorSearchOptions.approximateVectorSearchOptions(limit * 10L)),
+                        VectorSearchOptions.approximateVectorSearchOptions(numCandidates)),
                         Aggregates.project(Projections.fields(
                                 Projections.include("documentId", "fileName", "text"),
                                 Projections.metaVectorSearchScore("score")

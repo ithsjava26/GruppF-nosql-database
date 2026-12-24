@@ -22,7 +22,7 @@ public class ChunkIndex implements DocumentIndexer {
     private final EmbeddingsClient embeddings = new EmbeddingsClient();
 
     public ChunkIndex(MongoDatabase database) {
-        this.chunks = database.getCollection(COLLECTION_NAME);
+        this.chunks = VectorChunkIndex.ensureExists(database);
     }
 
     @Override

@@ -17,7 +17,7 @@ public class VectorSearch implements DocumentSearch {
     private final EmbeddingsClient embeddings = new EmbeddingsClient();
 
     public VectorSearch(MongoDatabase database) {
-        this.chunks = database.getCollection(COLLECTION_NAME);
+        this.chunks = VectorChunkIndex.ensureExists(database);
     }
 
     @Override

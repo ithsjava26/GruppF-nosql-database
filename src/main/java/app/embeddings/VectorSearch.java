@@ -4,11 +4,20 @@ import app.common.DocumentSearch;
 import app.common.SearchResult;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
+import com.mongodb.client.model.Aggregates;
+import com.mongodb.client.model.Projections;
+import com.mongodb.client.model.search.SearchPath;
+import com.mongodb.client.model.search.VectorSearchOptions;
 import org.bson.BinaryVector;
+import org.bson.Document;
+import org.bson.conversions.Bson;
+import redis.clients.jedis.params.ZParams;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+
+import static com.mongodb.client.model.search.SearchPath.fieldPath;
 
 public class VectorSearch implements DocumentSearch {
     private static final String COLLECTION_NAME = "chunks";
@@ -27,51 +36,26 @@ public class VectorSearch implements DocumentSearch {
         }
         float[] queryVector = embeddings.getEmbeddings(query);
 
+        List<Bson> pipeline = List.of(
+                Aggregates.vectorSearch(
+                        fieldPath(VectorChunkIndex.FIELD),
+                        BinaryVector.floatVector(queryVector),
+                        VectorChunkIndex.NAME,
+                        limit,
+                        VectorSearchOptions.approximateVectorSearchOptions(limit * 10L)),
+                        Aggregates.project(Projections.fields(
+                                Projections.include("documentId", "fileName", "text"),
+                                Projections.metaVectorSearchScore("score")
+                        )));
         List<SearchResult> results = new ArrayList<>();
-        for (org.bson.Document chunk: chunks.find()) {
-            Object stored = chunk.get("embedding");
-            float[] vector;
-            if (stored instanceof BinaryVector binary) {
-                vector = binary.asFloat32Vector().getData();
-            } else if (stored instanceof List<?> list) {
-                vector = new float[list.size()];
-                for (int i = 0; i < vector.length; i++) {
-                    vector[i] = ((Number) list.get(i)).floatValue();
-                }
-            } else continue;
-
-            double score = similarity(queryVector, vector);
+        for (Document chunk : chunks.aggregate(pipeline)) {
             results.add(new SearchResult(
                     chunk.getString("documentId"),
                     chunk.getString("fileName"),
                     chunk.getString("text"),
-                    score)
-            );
+                    chunk.getDouble("score")
+            ));
         }
-
-        List<SearchResult> best = results.stream()
-                .sorted(Comparator.comparingDouble(SearchResult::score).reversed())
-                .limit(limit)
-                .toList();
-
-        return best;
-    }
-
-    static double similarity (float[] a, float[] b) {
-        if (a.length != b.length) {
-            throw new IllegalArgumentException("Vectors must have the same size!");
-        }
-        double dot = 0;
-        double normA = 0;
-        double normB = 0;
-        for (int i = 0; i < a.length; i++) {
-            dot += (double) a[i] * b[i];
-            normA += (double) a[i] * a[i];
-            normB += (double) b[i] * b[i];
-        }
-        if (normA == 0 || normB == 0) {
-            return 0;
-        }
-        return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+        return results;
     }
 }

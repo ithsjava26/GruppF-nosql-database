@@ -29,9 +29,17 @@ public class VectorSearch implements DocumentSearch {
 
         List<SearchResult> results = new ArrayList<>();
         for (org.bson.Document chunk: chunks.find()) {
-            float[] vector = chunk.get("embedding", BinaryVector.class)
-                    .asFloat32Vector()
-                    .getData();
+            Object stored = chunk.get("embedding");
+            float[] vector;
+            if (stored instanceof BinaryVector binary) {
+                vector = binary.asFloat32Vector().getData();
+            } else if (stored instanceof List<?> list) {
+                vector = new float[list.size()];
+                for (int i = 0; i < vector.length; i++) {
+                    vector[i] = ((Number) list.get(i)).floatValue();
+                }
+            } else continue;
+
             double score = similarity(queryVector, vector);
             results.add(new SearchResult(
                     chunk.getString("documentId"),

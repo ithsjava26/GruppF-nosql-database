@@ -27,21 +27,48 @@ public class VectorChunkIndex {
         }
         MongoCollection<Document> chunks = database.getCollection(COLLECTION);
 
+        if (!indexExists(chunks)) {
+            Document definition = new Document("fields", List.of(
+                    new Document("type", "vector")
+                            .append("path", FIELD)
+                            .append("numDimensions", DIMENSION)
+                            .append("similarity", "cosine")));
+
+            chunks.createSearchIndexes(List.of(
+                    new SearchIndexModel(NAME, definition, SearchIndexType.vectorSearch())
+            ));
+        }
+
+        waitUntilQueryable(chunks);
+        return chunks;
+    }
+
+    private static boolean indexExists(MongoCollection<Document> chunks) {
         for (Document index : chunks.listSearchIndexes()) {
             if (NAME.equals(index.getString("name"))) {
-                return chunks;
+                return true;
             }
         }
-        Document definition = new Document("fields", List.of(
-                new Document("type", "vector")
-                        .append("path", FIELD)
-                        .append("numDimensions", DIMENSION)
-                        .append("similarity", "cosine")));
+        return false;
+    }
 
-        chunks.createSearchIndexes(List.of(
-                new SearchIndexModel(NAME, definition, SearchIndexType.vectorSearch())
-        ));
-        return chunks;
+    private static void waitUntilQueryable(MongoCollection<Document> chunks) {
+        for (int attempt = 0; attempt <60; attempt++) {
+            for (Document index : chunks.listSearchIndexes()) {
+                if (NAME.equals(index.getString("name"))
+                && Boolean.TRUE.equals(index.getBoolean("queryable"))) {
+                    return;
+                }
+            }
+
+            try {
+                Thread.sleep(500); //500 Milliseconds
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interupted while waiting for the vector index", e);
+            }
+        }
+        throw new IllegalStateException("Vector index is not ready after 30 seconds");
     }
 
 

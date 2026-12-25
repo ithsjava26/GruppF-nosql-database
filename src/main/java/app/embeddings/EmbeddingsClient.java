@@ -10,8 +10,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 
 public class EmbeddingsClient {
     public static final String MODEL = "nomic-embed-text";
@@ -31,7 +29,7 @@ public class EmbeddingsClient {
         this.baseUrl = uri.replaceAll("/+$","");
     }
 
-    public List<Double> getEmbeddings (String text) {
+    public float[] getEmbeddings (String text) {
         ObjectNode body = mapper.createObjectNode();
         body.put("model", MODEL);
         body.put("input",text);
@@ -59,9 +57,9 @@ public class EmbeddingsClient {
             );
         }
         JsonNode vector = mapper.readTree(response.body()).get("embeddings").get(0);
-        List<Double> result = new ArrayList<>(vector.size());
+        float [] result = new float[vector.size()];
         for (int i = 0; i < vector.size(); i++) {
-            result.add(vector.get(i).doubleValue());
+            result[i] = vector.get(i).floatValue();
         }
         return result;
     }

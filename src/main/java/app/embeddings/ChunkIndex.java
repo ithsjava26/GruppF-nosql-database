@@ -6,6 +6,7 @@ import com.mongodb.client.ClientSession;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
+import org.bson.BinaryVector;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,7 +22,7 @@ public class ChunkIndex implements DocumentIndexer {
     private final EmbeddingsClient embeddings = new EmbeddingsClient();
 
     public ChunkIndex(MongoDatabase database) {
-        this.chunks = database.getCollection(COLLECTION_NAME);
+        this.chunks = VectorChunkIndex.ensureExists(database);
     }
 
     @Override
@@ -39,7 +40,7 @@ public class ChunkIndex implements DocumentIndexer {
                     .append("chunkIndex", i)
                     .append("text", parts.get(i))
                     .append("embedding",
-                            embeddings.getEmbeddings(parts.get(i))));
+                            BinaryVector.floatVector(embeddings.getEmbeddings(parts.get(i)))));
         }
 
         return newChunks;

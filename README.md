@@ -1,11 +1,28 @@
 # GruppF-nosql-database
+A Java command line application that imports text documents (`txt` and `md`) into MongoDB and makes them searchable in two ways.
+
+- **Full text search** on ducument content
+- **Vector search**: documents are split into chunks, each chunk gets an embedding from a local model and the question is matched against the chunks by it's meaning.
+
+Redis is used to search cache, counters and search History. Everything in this program runns locally. 
+
+## Responsibilities
+|Package| Owner| Responsibility| 
+|---|---|---|
+|`common`| used by everyone| Shared records and interfaces that speack to eachother and database connections| 
+|`document`| Yusur| Import files to MongoDb and full text search|
+|`embeddings`| Lisa|Chunking with overlaping, embeddings via Ollama and vector search|
+|`Cli`| Emil | Cli commands and Redis |
 
 ## Set up
+### Requirements 
 - JDK 25
 - MongoDB Atlas local version: 9.0.8
 - Redis version 8.12.2
+- Ollama
 
-## Terminal/Powershell
+## Containers
+Run these in Powershell. All ports are bound to `127.0.0.1`(localhost), in that way the containers can only be reached from your computer and not from anyone else in the same network. 
 
 *MongoDB: documents, chuncs and vectors*
 ```
@@ -29,14 +46,6 @@ MONGODB_URI=mongodb://localhost:27017
 REDIS_URI=redis://localhost:6379
 OLLAMA_URI=http://localhost:11434
 ```
-
-## Responsibilities
-
-| Package | Owner | Responsibility |
-|---|---|---|
-| `documents` | Yusur | Import files to MongoDB (hash, duplicates, metadata) + full-text search |
-| `embeddings` | Lisa | Chunking with overlap, embeddings via Ollama + vector search |
-| `cli` | Emil | CLI commands + Redis (cache with TTL, INCR counters, history) |
 
 Each search lives in the same package as the data it searches: full-text search uses
 the `documents` collection, vector search uses the `chunks` collection and must use the
@@ -66,3 +75,38 @@ Start the containers, set the environment variables and run `Main`.
 
 Redis only holds cache, counters and history. MongoDB is the source of truth, so no documents are lost if Redis is emptied.
 `docker exec redis redis-cli FLUSHALL` resets everything in Redis, including history and stats (useful before a demo).
+
+## Embeddings and vector search 
+### How it works
+```
+file text 
+| split into overlapping chunks (Chunker) 
+v
+chunk 1, chunk 2, chunk 3 ...
+| one embedding per chunk from Ollama (EmbeddingsClient) 
+v
+chunks and embedding stored in MongoDB (ChunkIndex -> collection "chunks")
+|
+| question -> embedding (same model) -> vector search with index (Vectorsearch) 
+v
+best matching chunks get listed.
+```
+
+### Classes 
+|Class| Task|
+|---|---|
+|`Chunker`| Splits text into chunks of words with overlaping words|
+|`EmbeddingsClient`|Calls Ollama and returns the embedding as `float[]`|
+|`ChunkerIndex`| Implements `DocumentIndexer` it creates the chunks and embeddings for a document and replaces the old chunks of that document|
+|`vectorChunkIndex`| creates the vector search index on the `chunks` collection if it's missing and waits until ready|
+|`VectorSearch`| Implements `DocumentSearch` it embdes the question and runs `$vectorSearch` in MongoDB|
+
+### Embedding model 
+- Model: `nomic-embed-text` (via Ollama) **768 dimensions**
+- The same model must be used for indexing and for searching. If the model is changed, the dimension of the vector index needs to be changed too.
+- Embeddings are handled as `fload[]` in Java and stored in MongoDB as `BinaryVector`.
+
+## Known limits
+- The vector index is loading asynchronously. Which means that after an import the chunks can need a few seconds before they show up in a search list.
+- All enviromentvariables must be set before it can run the program.
+

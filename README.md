@@ -76,6 +76,55 @@ Start the containers, set the environment variables and run `Main`.
 Redis only holds cache, counters and history. MongoDB is the source of truth, so no documents are lost if Redis is emptied.
 `docker exec redis redis-cli FLUSHALL` resets everything in Redis, including history and stats (useful before a demo).
 
+## File import and full-text search
+
+### How file import works
+
+- Supports `.txt` and `.md` files.
+- Accepts a single file or a directory.
+- Skips empty and unsupported files.
+- Uses SHA-256 to calculate a hash of the file content.
+- Skips duplicate and unchanged files.
+- Updates existing documents when their content changes.
+
+### Document storage
+
+Documents are stored in the `documents` collection in MongoDB.
+
+| Field | Description |
+|---|---|
+| `_id` | Unique document identifier |
+| `fileName` | Name of the imported file |
+| `path` | Path to the file |
+| `hash` | SHA-256 hash of the content |
+| `content` | Full text content |
+| `importAt` | Import timestamp |
+
+### Transaction handling
+
+- Chunks and embeddings are prepared before starting the transaction.
+- MongoDB transactions are handled using `ClientSession` and `withTransaction()`.
+- The document and its chunks are stored within the same transaction.
+- New documents are inserted using `insertOne()`.
+- Existing documents are updated using `replaceOne()`.
+- If an operation fails and the transaction is aborted, its changes are rolled back to prevent inconsistent data.
+
+### Full-text search
+
+Full-text search uses a MongoDB text index on the document
+content. The index is initialized in the constructor instead
+of being created for every search.
+
+Search results include the file name, relevance score and
+a text snippet. Results are sorted by relevance.
+
+### Classes
+
+| Class | Task |
+|---|---|
+| `FileImporter` | Validates, reads, hashes, imports and updates files in MongoDB |
+| `TextSearch` | Implements `DocumentSearch` and performs full-text search using MongoDB |
+
 ## Embeddings and vector search 
 ### How it works
 ```
